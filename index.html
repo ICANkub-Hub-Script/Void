@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VOID — Video Downloader</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root { --paper:#f5f4f0; --silver:#b8b8b8; --gb:rgba(255,255,255,0.18); --gg:rgba(255,255,255,0.07); }
+  *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+
+  body { font-family:'DM Mono',monospace; background:#0d0d0d; color:var(--paper); min-height:100vh; overflow-x:hidden; }
+
+  body::before { content:''; position:fixed; inset:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"); pointer-events:none; z-index:999; opacity:.55; mix-blend-mode:overlay; }
+  body::after { content:''; position:fixed; inset:0; background:radial-gradient(ellipse at center,transparent 38%,rgba(0,0,0,.78) 100%); pointer-events:none; z-index:998; }
+
+  .bg { position:fixed; inset:0; overflow:hidden; z-index:0; }
+  .bg::before { content:''; position:absolute; top:-10%; left:-5%; width:40%; height:130%; background:repeating-linear-gradient(0deg,transparent,transparent 38px,rgba(255,255,255,.012) 38px,rgba(255,255,255,.012) 40px); transform:rotate(-8deg); }
+  .bg::after { content:''; position:absolute; top:-10%; right:-5%; width:30%; height:130%; background:repeating-linear-gradient(0deg,transparent,transparent 28px,rgba(255,255,255,.008) 28px,rgba(255,255,255,.008) 30px); transform:rotate(5deg); }
+
+  .orb { position:fixed; border-radius:50%; filter:blur(80px); pointer-events:none; z-index:1; }
+  .o1 { width:500px; height:500px; background:radial-gradient(circle,rgba(255,255,255,.04),transparent 70%); top:-15%; left:-10%; animation:d1 18s ease-in-out infinite; }
+  .o2 { width:350px; height:350px; background:radial-gradient(circle,rgba(200,200,200,.05),transparent 70%); bottom:-10%; right:-5%; animation:d2 22s ease-in-out infinite; }
+  .o3 { width:250px; height:250px; background:radial-gradient(circle,rgba(255,255,255,.03),transparent 70%); top:50%; left:60%; animation:d3 15s ease-in-out infinite; }
+  @keyframes d1 { 0%,100%{transform:translate(0,0)} 33%{transform:translate(40px,60px)} 66%{transform:translate(-20px,30px)} }
+  @keyframes d2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-50px,-40px)} }
+  @keyframes d3 { 0%,100%{transform:translate(0,0)} 40%{transform:translate(30px,-50px)} 80%{transform:translate(-30px,20px)} }
+
+  .stage { position:relative; z-index:10; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:48px 24px; }
+
+  /* Header */
+  .header { text-align:center; margin-bottom:48px; animation:fadeUp 1s ease both; }
+  .eyebrow { font-size:10px; letter-spacing:.4em; color:var(--silver); text-transform:uppercase; margin-bottom:14px; opacity:.6; }
+  .title { font-family:'Cormorant Garamond',serif; font-size:clamp(52px,10vw,96px); font-weight:300; letter-spacing:-.02em; line-height:.9; }
+  .title em { font-style:italic; color:transparent; -webkit-text-stroke:1px rgba(255,255,255,.38); }
+  .sub { font-size:11px; letter-spacing:.2em; color:var(--silver); margin-top:18px; opacity:.45; }
+
+  /* Glass card */
+  .card { width:100%; max-width:640px; background:var(--gg); backdrop-filter:blur(24px) saturate(120%); -webkit-backdrop-filter:blur(24px) saturate(120%); border:1px solid var(--gb); border-radius:24px; padding:40px; box-shadow:0 0 0 .5px rgba(255,255,255,.06) inset,0 24px 80px rgba(0,0,0,.5),0 2px 4px rgba(255,255,255,.04) inset; animation:fadeUp 1s .15s ease both; position:relative; overflow:hidden; }
+  .card::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent); }
+  .card::after { content:''; position:absolute; top:0; left:-100%; width:60%; height:100%; background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.03) 50%,transparent 60%); pointer-events:none; animation:sheen 8s ease-in-out infinite; }
+  @keyframes sheen { 0%{left:-100%} 40%,100%{left:160%} }
+
+  /* URL input */
+  .slbl { font-size:10px; letter-spacing:.3em; color:var(--silver); text-transform:uppercase; margin-bottom:12px; opacity:.55; display:block; }
+  .iwrap { position:relative; display:flex; align-items:center; margin-bottom:28px; }
+  .uico { position:absolute; left:16px; color:var(--silver); opacity:.35; font-size:13px; pointer-events:none; }
+  .uinput { width:100%; background:rgba(0,0,0,.3); border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:16px 110px 16px 44px; color:var(--paper); font-family:'DM Mono',monospace; font-size:12px; outline:none; transition:all .3s; letter-spacing:.02em; box-shadow:0 2px 12px rgba(0,0,0,.3) inset; }
+  .uinput::placeholder { color:rgba(255,255,255,.18); font-size:11px; }
+  .uinput:focus { border-color:rgba(255,255,255,.22); background:rgba(0,0,0,.4); box-shadow:0 0 0 3px rgba(255,255,255,.04),0 2px 12px rgba(0,0,0,.3) inset; }
+  .pbadge { position:absolute; right:14px; padding:4px 10px; border-radius:8px; font-size:10px; letter-spacing:.1em; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12); color:var(--silver); display:none; }
+  .pbadge.show { display:block; }
+  .pbadge.tiktok { color:#e8e4dc; border-color:rgba(232,228,220,.3); }
+  .pbadge.youtube { color:#c8c8c8; border-color:rgba(200,200,200,.25); }
+
+  /* Divider */
+  .divider { display:flex; align-items:center; gap:16px; margin-bottom:24px; }
+  .dline { flex:1; height:1px; background:rgba(255,255,255,.07); }
+  .dtxt { font-size:10px; letter-spacing:.3em; color:rgba(255,255,255,.2); text-transform:uppercase; }
+
+  /* Options */
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:28px; }
+  .og > label { font-size:10px; letter-spacing:.25em; color:rgba(255,255,255,.3); text-transform:uppercase; display:block; margin-bottom:10px; }
+
+  /* Format pills — 2 only */
+  .pills { display:flex; background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.07); border-radius:12px; padding:4px; gap:3px; }
+  .pill { flex:1; padding:10px 4px; text-align:center; font-size:11px; letter-spacing:.04em; border-radius:8px; cursor:pointer; color:rgba(255,255,255,.28); transition:all .2s; user-select:none; border:1px solid transparent; }
+  .pill:hover { color:rgba(255,255,255,.55); }
+  .pill.active { background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.14); color:var(--paper); box-shadow:0 2px 8px rgba(0,0,0,.3); }
+
+  /* Quality select */
+  .qsel { width:100%; background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:10px 32px 10px 14px; color:var(--paper); font-family:'DM Mono',monospace; font-size:12px; letter-spacing:.04em; outline:none; cursor:pointer; appearance:none; -webkit-appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='rgba(255,255,255,0.3)' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; transition:all .2s; }
+  .qsel option { background:#1a1a1a; color:var(--paper); }
+  .qsel:disabled { opacity:.3; cursor:not-allowed; }
+
+  /* Progress bar */
+  .pwrap { margin-bottom:16px; display:none; }
+  .pwrap.show { display:block; }
+  .plbl { font-size:10px; letter-spacing:.15em; color:rgba(255,255,255,.3); margin-bottom:8px; }
+  .ptrack { height:2px; background:rgba(255,255,255,.07); border-radius:2px; overflow:hidden; }
+  .pfill { height:100%; background:linear-gradient(90deg,rgba(255,255,255,.3),rgba(255,255,255,.8)); border-radius:2px; width:0%; transition:width .3s ease; }
+
+  /* Fetch button */
+  .btn { width:100%; padding:18px; border-radius:16px; border:1px solid rgba(255,255,255,.18); background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.05)); backdrop-filter:blur(10px); color:var(--paper); font-family:'DM Mono',monospace; font-size:12px; letter-spacing:.3em; text-transform:uppercase; cursor:pointer; transition:all .3s; position:relative; overflow:hidden; box-shadow:0 4px 20px rgba(0,0,0,.3),0 1px 0 rgba(255,255,255,.1) inset; }
+  .btn::before { content:''; position:absolute; top:0; left:-100%; width:100%; height:100%; background:linear-gradient(90deg,transparent,rgba(255,255,255,.07),transparent); transition:left .5s; }
+  .btn:hover::before { left:100%; }
+  .btn:hover { border-color:rgba(255,255,255,.32); background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(255,255,255,.07)); transform:translateY(-1px); }
+  .btn:active { transform:translateY(0); }
+  .btn:disabled { opacity:.38; cursor:not-allowed; transform:none; }
+  .bi { display:flex; align-items:center; justify-content:center; gap:10px; }
+  .sp { width:14px; height:14px; border:1.5px solid rgba(255,255,255,.2); border-top-color:var(--paper); border-radius:50%; animation:spin .8s linear infinite; display:none; }
+  @keyframes spin { to { transform:rotate(360deg) } }
+
+  /* Error */
+  .err { margin-top:14px; padding:12px 16px; background:rgba(200,150,130,.07); border:1px solid rgba(200,150,130,.18); border-radius:10px; font-size:11px; color:rgba(240,210,190,.75); letter-spacing:.05em; display:none; }
+  .err.show { display:block; }
+
+  /* Preview card */
+  .pcard { margin-top:18px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); border-radius:16px; overflow:hidden; display:none; animation:fadeUp .4s ease both; position:relative; }
+  .pcard::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent); z-index:1; }
+  .pcard.show { display:block; }
+  .twrap { position:relative; aspect-ratio:16/9; background:rgba(0,0,0,.4); overflow:hidden; }
+  .thumb { width:100%; height:100%; object-fit:cover; filter:grayscale(15%); display:block; }
+  .thumbph { width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-family:'Cormorant Garamond',serif; font-size:32px; color:rgba(255,255,255,.08); }
+  .tov { position:absolute; inset:0; background:linear-gradient(to top,rgba(0,0,0,.65) 0%,transparent 55%); }
+  .pbody { padding:18px 20px 20px; }
+  .ptitle { font-family:'Cormorant Garamond',serif; font-size:18px; font-weight:300; margin-bottom:4px; line-height:1.35; }
+  .pmeta { font-size:10px; color:rgba(255,255,255,.28); letter-spacing:.12em; margin-bottom:18px; }
+
+  /* Download buttons row */
+  .dlrow { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .dlbtn { width:100%; padding:16px 10px; border-radius:12px; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.05); color:var(--paper); font-family:'DM Mono',monospace; cursor:pointer; transition:all .25s; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; position:relative; overflow:hidden; }
+  .dlbtn::before { content:''; position:absolute; top:0; left:-100%; width:100%; height:100%; background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent); transition:left .4s; }
+  .dlbtn:hover::before { left:100%; }
+  .dlbtn:hover { background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.2); transform:translateY(-1px); }
+  .dlbtn:disabled { opacity:.35; cursor:not-allowed; transform:none; }
+  .dlbtn .dico { font-size:20px; margin-bottom:2px; }
+  .dlbtn .dfmt { font-size:13px; font-weight:400; letter-spacing:.06em; }
+  .dlbtn .ddesc { font-size:9px; opacity:.4; letter-spacing:.12em; margin-top:1px; }
+  .dlsp { width:12px; height:12px; border:1.5px solid rgba(255,255,255,.2); border-top-color:var(--paper); border-radius:50%; animation:spin .8s linear infinite; display:none; margin-bottom:2px; }
+
+  /* dl progress */
+  .dlpwrap { margin-top:12px; display:none; }
+  .dlpwrap.show { display:block; }
+
+  .footer { margin-top:36px; text-align:center; font-size:10px; letter-spacing:.3em; color:rgba(255,255,255,.12); animation:fadeUp 1s .4s ease both; }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(22px)} to{opacity:1;transform:translateY(0)} }
+
+  @media(max-width:500px) {
+    .card { padding:26px 18px; }
+    .opts { grid-template-columns:1fr; }
+    .title { font-size:52px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="orb o1"></div>
+<div class="orb o2"></div>
+<div class="orb o3"></div>
+
+<main class="stage">
+
+  <header class="header">
+    <p class="eyebrow">— Video Downloader —</p>
+    <h1 class="title">V<em>OI</em>D</h1>
+    <p class="sub">TikTok · YouTube · No Watermark</p>
+  </header>
+
+  <div class="card">
+    <label class="slbl">Paste URL</label>
+    <div class="iwrap">
+      <span class="uico">⌘</span>
+      <input type="text" class="uinput" id="urlInput"
+        placeholder="tiktok.com/@... หรือ youtube.com/watch?v=..."
+        autocomplete="off" spellcheck="false"/>
+      <span class="pbadge" id="pbadge"></span>
+    </div>
+
+    <div class="divider">
+      <div class="dline"></div>
+      <span class="dtxt">ตัวเลือก</span>
+      <div class="dline"></div>
+    </div>
+
+    <div class="opts">
+      <div class="og">
+        <label>รูปแบบ</label>
+        <div class="pills" id="fmtPills">
+          <div class="pill active" data-f="audio">♫ &nbsp;MP3</div>
+          <div class="pill" data-f="auto">▶ &nbsp;MP4</div>
+        </div>
+      </div>
+      <div class="og">
+        <label>ความชัด</label>
+        <select class="qsel" id="qualSel">
+          <option value="1080" selected>FHD · 1080p</option>
+          <option value="720">HD · 720p</option>
+          <option value="480">SD · 480p</option>
+          <option value="360">Low · 360p</option>
+          <option value="max">Max Available</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="pwrap" id="pwrap">
+      <div class="plbl" id="ptxt">กำลังดึงข้อมูล...</div>
+      <div class="ptrack"><div class="pfill" id="pfill"></div></div>
+    </div>
+
+    <button class="btn" id="mainBtn" onclick="handleFetch()">
+      <span class="bi">
+        <span class="sp" id="sp"></span>
+        <span id="btxt">— Fetch Info —</span>
+      </span>
+    </button>
+
+    <div class="err" id="errMsg"></div>
+
+    <!-- Preview + download -->
+    <div class="pcard" id="pcard">
+      <div class="twrap">
+        <img class="thumb" id="thumbImg" src="" alt=""
+          onerror="this.style.display='none';document.getElementById('thumbPh').style.display='flex'"/>
+        <div class="thumbph" id="thumbPh" style="display:none">VOID</div>
+        <div class="tov"></div>
+      </div>
+      <div class="pbody">
+        <div class="ptitle" id="vtitle"></div>
+        <div class="pmeta" id="vmeta"></div>
+
+        <!-- MP3 + MP4 buttons -->
+        <div class="dlrow">
+          <button class="dlbtn" id="btnMp3" onclick="doDownload('audio')">
+            <span class="dlsp" id="spMp3"></span>
+            <span class="dico" id="icoMp3">♫</span>
+            <span class="dfmt">MP3</span>
+            <span class="ddesc">Audio Only</span>
+          </button>
+          <button class="dlbtn" id="btnMp4" onclick="doDownload('auto')">
+            <span class="dlsp" id="spMp4"></span>
+            <span class="dico" id="icoMp4">▶</span>
+            <span class="dfmt">MP4</span>
+            <span class="ddesc" id="mp4desc">1080p · Video+Audio</span>
+          </button>
+        </div>
+
+        <div class="dlpwrap" id="dlpwrap">
+          <div class="plbl" id="dlptxt">กำลังดาวน์โหลด...</div>
+          <div class="ptrack"><div class="pfill" id="dlpfill"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">VOID &nbsp;·&nbsp; Video Downloader &nbsp;·&nbsp; 2025</footer>
+</main>
+
+<script>
+const API = 'https://void-downloader.onrender.com';
+let lastInfo = null;
+let dlTimer = null;
+
+// ── Platform detection ──────────────────────────
+document.getElementById('urlInput').addEventListener('input', function() {
+  const url = this.value.trim();
+  const badge = document.getElementById('pbadge');
+  const qs = document.getElementById('qualSel');
+  const mp4desc = document.getElementById('mp4desc');
+
+  document.getElementById('pcard').classList.remove('show');
+  document.getElementById('errMsg').classList.remove('show');
+
+  if (url.includes('tiktok.com') || url.includes('vm.tiktok')) {
+    badge.textContent = 'TikTok';
+    badge.className = 'pbadge show tiktok';
+    // TikTok max 1080p
+    ['max'].forEach(v => {
+      const o = qs.querySelector(`option[value="${v}"]`);
+      if (o) o.disabled = false;
+    });
+  } else if (url.includes('youtube.com') || url.includes('youtu.be')) {
+    badge.textContent = 'YouTube';
+    badge.className = 'pbadge show youtube';
+    qs.querySelectorAll('option').forEach(o => o.disabled = false);
+  } else if (!url) {
+    badge.className = 'pbadge';
+  } else {
+    badge.textContent = 'URL';
+    badge.className = 'pbadge show';
+  }
+});
+
+// Quality label update on MP4 desc
+document.getElementById('qualSel').addEventListener('change', function() {
+  const q = this.value === 'max' ? 'Max' : this.value + 'p';
+  document.getElementById('mp4desc').textContent = q + ' · Video+Audio';
+});
+
+// Enter key
+document.getElementById('urlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') handleFetch();
+});
+
+// ── Fetch info ──────────────────────────────────
+async function handleFetch() {
+  const url = document.getElementById('urlInput').value.trim();
+  clearErr();
+  document.getElementById('pcard').classList.remove('show');
+
+  if (!url) { showErr('กรุณาวาง URL ก่อนนะ'); return; }
+
+  const isTikTok = url.includes('tiktok.com') || url.includes('vm.tiktok');
+  const isYouTube = url.includes('youtube.com') || url.includes('youtu.be');
+  if (!isTikTok && !isYouTube) { showErr('รองรับเฉพาะ TikTok และ YouTube เท่านั้น'); return; }
+
+  setLoading(true);
+  showProgress('กำลังดึงข้อมูลวิดีโอ...', 30);
+
+  try {
+    const res = await fetch(API + '/info', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'ดึงข้อมูลไม่ได้');
+
+    lastInfo = { ...data, url };
+    showProgress('ได้ข้อมูลแล้ว!', 100);
+    setTimeout(() => hideProgress(), 500);
+    renderPreview(data);
+  } catch(e) {
+    hideProgress();
+    showErr('❌ ' + e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function renderPreview(info) {
+  const hasThumb = !!info.thumbnail;
+  document.getElementById('thumbImg').src = info.thumbnail || '';
+  document.getElementById('thumbImg').style.display = hasThumb ? 'block' : 'none';
+  document.getElementById('thumbPh').style.display = hasThumb ? 'none' : 'flex';
+  document.getElementById('vtitle').textContent = info.title || 'Unknown';
+
+  const dur = info.duration ? fmtDur(info.duration) : '';
+  document.getElementById('vmeta').textContent = [info.platform, info.uploader, dur].filter(Boolean).join(' · ');
+
+  // Update MP4 quality desc
+  const q = document.getElementById('qualSel').value;
+  document.getElementById('mp4desc').textContent = (q === 'max' ? 'Max' : q + 'p') + ' · Video+Audio';
+
+  // Reset buttons
+  resetDlBtn('Mp3'); resetDlBtn('Mp4');
+  document.getElementById('dlpwrap').classList.remove('show');
+  document.getElementById('pcard').classList.add('show');
+}
+
+// ── Download ────────────────────────────────────
+async function doDownload(fmt) {
+  if (!lastInfo) return;
+  const quality = document.getElementById('qualSel').value;
+  const tag = fmt === 'audio' ? 'Mp3' : 'Mp4';
+  const otherTag = fmt === 'audio' ? 'Mp4' : 'Mp3';
+  const ext = fmt === 'audio' ? 'mp3' : 'mp4';
+
+  // Set loading state on clicked button
+  setDlLoading(tag, true);
+  document.getElementById('btn' + otherTag).disabled = true;
+
+  // Start fake progress
+  startDlProgress();
+
+  try {
+    const res = await fetch(API + '/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: lastInfo.url, format: fmt, quality })
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Download failed' }));
+      throw new Error(err.detail || 'Download failed');
+    }
+
+    // Extract filename
+    const cd = res.headers.get('Content-Disposition') || '';
+    const nameMatch = cd.match(/filename\*?=(?:UTF-8''|"?)([^";\n]+)/i);
+    let filename = nameMatch ? decodeURIComponent(nameMatch[1].replace(/"/g,'')) : `void-download.${ext}`;
+
+    // Force correct extension
+    if (fmt === 'audio' && !filename.endsWith('.mp3')) filename = filename.replace(/\.[^.]+$/, '') + '.mp3';
+    if (fmt === 'auto' && !filename.endsWith('.mp4')) filename = filename.replace(/\.[^.]+$/, '') + '.mp4';
+
+    // Trigger download
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl; a.download = filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
+
+    stopDlProgress(100);
+    setDlDone(tag);
+    setTimeout(() => {
+      resetDlBtn(tag);
+      document.getElementById('btn' + otherTag).disabled = false;
+      document.getElementById('dlpwrap').classList.remove('show');
+    }, 3000);
+
+  } catch(e) {
+    stopDlProgress(0);
+    showErr('❌ ' + e.message);
+    resetDlBtn(tag);
+    document.getElementById('btn' + otherTag).disabled = false;
+  }
+}
+
+// ── Button states ───────────────────────────────
+function setDlLoading(tag, on) {
+  const btn = document.getElementById('btn' + tag);
+  const ico = document.getElementById('ico' + tag);
+  const spinner = document.getElementById('sp' + tag);
+  btn.disabled = on;
+  ico.style.display = on ? 'none' : 'block';
+  spinner.style.display = on ? 'block' : 'none';
+}
+
+function setDlDone(tag) {
+  const ico = document.getElementById('ico' + tag);
+  const spinner = document.getElementById('sp' + tag);
+  spinner.style.display = 'none';
+  ico.style.display = 'block';
+  ico.textContent = '✓';
+}
+
+function resetDlBtn(tag) {
+  const ico = document.getElementById('ico' + tag);
+  const spinner = document.getElementById('sp' + tag);
+  const btn = document.getElementById('btn' + tag);
+  spinner.style.display = 'none';
+  ico.style.display = 'block';
+  ico.textContent = tag === 'Mp3' ? '♫' : '▶';
+  btn.disabled = false;
+}
+
+// ── Progress helpers ────────────────────────────
+function showProgress(txt, pct) {
+  document.getElementById('pwrap').classList.add('show');
+  document.getElementById('ptxt').textContent = txt;
+  document.getElementById('pfill').style.width = pct + '%';
+}
+function hideProgress() {
+  document.getElementById('pwrap').classList.remove('show');
+  document.getElementById('pfill').style.width = '0%';
+}
+
+function startDlProgress() {
+  clearInterval(dlTimer);
+  const wrap = document.getElementById('dlpwrap');
+  const fill = document.getElementById('dlpfill');
+  const txt = document.getElementById('dlptxt');
+  wrap.classList.add('show');
+  fill.style.width = '5%';
+  txt.textContent = 'กำลังดาวน์โหลด...';
+  let pct = 5;
+  dlTimer = setInterval(() => {
+    if (pct < 88) { pct += Math.random() * 3.5; fill.style.width = Math.min(pct, 88) + '%'; }
+  }, 400);
+}
+function stopDlProgress(finalPct) {
+  clearInterval(dlTimer);
+  document.getElementById('dlpfill').style.width = finalPct + '%';
+  document.getElementById('dlptxt').textContent = finalPct === 100 ? 'ดาวน์โหลดสำเร็จ!' : 'เกิดข้อผิดพลาด';
+}
+
+// ── Misc ────────────────────────────────────────
+function setLoading(on) {
+  document.getElementById('mainBtn').disabled = on;
+  document.getElementById('sp').style.display = on ? 'block' : 'none';
+  document.getElementById('btxt').textContent = on ? 'กำลังดึงข้อมูล...' : '— Fetch Info —';
+}
+function showErr(msg) {
+  const el = document.getElementById('errMsg');
+  el.textContent = msg; el.classList.add('show');
+}
+function clearErr() { document.getElementById('errMsg').classList.remove('show'); }
+function fmtDur(sec) {
+  const h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60), s = sec%60;
+  if (h) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  return `${m}:${String(s).padStart(2,'0')}`;
+}
+</script>
+</body>
+</html>
